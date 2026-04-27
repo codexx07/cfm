@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Speech Enhancement Evaluation</title>
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --page-bg:   #fafaf8;
+      --white:     #ffffff;
+      --rule:      #d0cfc9;
+      --text:      #1a1a18;
+      --muted:     #6b6b65;
+      --accent:    #2b5ea7;
+      --noisy-hue: #8b3a3a;
+      --gt-hue:    #2b5ea7;
+      --dn-hue:    #2a7a4b;
+      --bw-hue:    #7b3fa0;
+      --mono:      'JetBrains Mono', monospace;
+      --serif:     'EB Garamond', Georgia, serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--serif);
+      background: var(--page-bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .page {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 56px 40px 80px;
+    }
+
+    .header {
+      border-top: 2px solid var(--text);
+      border-bottom: 1px solid var(--rule);
+      padding: 20px 0 18px;
+      margin-bottom: 48px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .header-left h1 {
+      font-size: 1.55rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .header-left p {
+      font-size: 0.9rem;
+      font-style: italic;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .header-badge {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+      border: 1px solid var(--rule);
+      padding: 4px 10px;
+      letter-spacing: 0.05em;
+      background: var(--white);
+    }
+
+    .section-divider {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 40px 0 24px;
+    }
+
+    .section-divider .sample-num {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      white-space: nowrap;
+    }
+
+    .section-divider .sample-name {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .section-divider hr {
+      flex: 1;
+      border: none;
+      border-top: 1px solid var(--rule);
+    }
+
+    .columns {
+      display: grid;
+      gap: 0;
+      border: 1px solid var(--rule);
+      background: var(--rule);
+    }
+
+    .columns.cols-1 { grid-template-columns: 1fr; }
+    .columns.cols-2 { grid-template-columns: 1fr 1fr; }
+    .columns.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .columns.cols-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+
+    .col {
+      background: var(--white);
+      padding: 20px 20px 22px;
+    }
+
+    .col + .col { border-left: 1px solid var(--rule); }
+
+    .col-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .col-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .col-dot.noisy { background: var(--noisy-hue); }
+    .col-dot.gt    { background: var(--gt-hue); }
+    .col-dot.dn    { background: var(--dn-hue); }
+    .col-dot.bw    { background: var(--bw-hue); }
+
+    .col-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    audio {
+      width: 100%;
+      height: 32px;
+      margin-bottom: 14px;
+      accent-color: var(--accent);
+    }
+
+    .no-audio {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+      padding: 7px 10px;
+      border: 1px dashed var(--rule);
+      text-align: center;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin-bottom: 16px;
+    }
+
+    thead tr { background: #f2f1ed; }
+
+    th {
+      text-align: left;
+      padding: 5px 10px;
+      border: 1px solid var(--rule);
+      font-weight: 600;
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    td { padding: 5px 10px; border: 1px solid var(--rule); }
+
+    td.val {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    td.val.good { color: var(--dn-hue); }
+    td.val.mid  { color: #8b6a14; }
+    td.val.bad  { color: var(--noisy-hue); }
+    td.val.na   { color: var(--muted); font-style: italic; }
+
+    .spec-wrap { position: relative; }
+
+    canvas {
+      width: 100%;
+      height: 150px;
+      display: block;
+      border: 1px solid var(--rule);
+      image-rendering: pixelated;
+    }
+
+    .spec-caption {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 5px;
+    }
+
+    .spec-caption span {
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      color: var(--muted);
+    }
+
+    .colorbar-wrap {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .colorbar {
+      flex: 1;
+      height: 6px;
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+    }
+
+    .colorbar-label {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .footer {
+      margin-top: 60px;
+      border-top: 1px solid var(--rule);
+      padding-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .footer p {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+
+    .legend { display: flex; gap: 18px; }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+
+    .legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="header-left">
+      <h1>Speech Enhancement Evaluation</h1>
+      <p>Noisy Input · Ground Truth · Denoised Output · Bandwidth Enhanced — with PESQ &amp; SNR</p>
+    </div>
+    <span class="header-badge">SPECTROGRAM · VIRIDIS</span>
+  </div>
+
+  <div id="app"></div>
+
+  <div class="footer">
+    <p>Log-magnitude spectrograms computed via STFT (FFT=1024, Hop=256, Hann window)</p>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--noisy-hue)"></div>Noisy</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--gt-hue)"></div>Ground Truth</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--dn-hue)"></div>Denoised</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--bw-hue)"></div>Bandwidth Enhanced</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── CONFIGURE SAMPLES ─────────────────────────────────────────────────────────
+const SAMPLES = [
+  {
+    title: "Synthetically Added Noise",
+    show: ["noisy", "gt", "denoised", "bandwidth"],
+    noisy: {
+      src:  "./input/gt-noise.wav",
+      pesq: 1.42,
+      snr:  5.8,
+    },
+    groundTruth: {
+      src:  "./input/Gt.wav",
+      pesq: 4.21,
+      snr:  42.5,
+    },
+    denoised: {
+      src:  "./output/denoised-gt-noise.wav",
+      pesq: 2.87,
+      snr:  14.2,
+    },
+    bandwidth: {
+      src:  "./output/enhanced-gt-noise.wav",
+      pesq: 2.15,
+      snr:  18.3,
+    },
+  },
+  {
+    title: "Simulated Background Noise",
+    show: ["noisy", "denoised"],
+    noisy: {
+      src:  "./input/Airport far.wav",
+      pesq: 1.85,
+      snr:  8.1,
+    },
+    denoised: {
+      src:  "./output/denoised-airport.wav",
+      pesq: 2.44,
+      snr:  16.5,
+    },
+  },
+  {
+    title: "Roadside Noise Check",
+    show: ["noisy", "denoised"],
+    noisy: {
+      src:  "./input/road.wav",
+      pesq: 1.72,
+      snr:  3.4,
+    },
+    denoised: {
+      src:  "./output/denoised_road.wav",
+      pesq: 2.56,
+      snr:  9.8,
+    },
+  },
+  {
+    title: "Synthetically added Noise on Librispeech Test Data",
+    show: ["noisy", "gt", "denoised"],
+    noisy: {
+      src:  "./output/libri-noise.wav",
+      pesq: 1.62,
+      snr:  6.2,
+    },
+    groundTruth: {
+      src:  "./input/libri.wav",
+      pesq: 4.1,
+      snr:  40.1,
+    },
+    denoised: {
+      src:  "./output/denoised_libri.wav",
+      pesq: 2.98,
+      snr:  13.7,
+    },
+  },
+];
+// ─────────────────────────────────────────────────────────────────────────────
+
+// All possible columns in display order
+const ALL_COLS = [
+  { key: 'noisy',       label: 'Noisy Input',         dotClass: 'noisy' },
+  { key: 'groundTruth', label: 'Ground Truth',         dotClass: 'gt'    },
+  { key: 'denoised',    label: 'Denoised',             dotClass: 'dn'    },
+  { key: 'bandwidth',   label: 'Bandwidth Enhanced',   dotClass: 'bw'    },
+];
+
+// Map show strings to keys
+const SHOW_KEY_MAP = {
+  noisy:     'noisy',
+  gt:        'groundTruth',
+  denoised:  'denoised',
+  bandwidth: 'bandwidth',
+};
+
+// ── VIRIDIS ───────────────────────────────────────────────────────────────────
+function viridis(t) {
+  const r = Math.round(255 * Math.max(0, Math.min(1,
+    0.2777 + t * (0.1056 + t * (-0.1557 + t * (0.7508 + t * (-0.5714 + t * 0.1597)))))));
+  const g = Math.round(255 * Math.max(0, Math.min(1,
+    0.0049 + t * (1.2388 + t * (-1.3097 + t * (1.2607 + t * (-0.7652 + t * 0.1569)))))));
+  const b = Math.round(255 * Math.max(0, Math.min(1,
+    0.3298 + t * (1.4051 + t * (-3.7772 + t * (4.5823 + t * (-2.7044 + t * 0.5967)))))));
+  return [r, g, b];
+}
+
+// ── FFT ───────────────────────────────────────────────────────────────────────
+function fft(re, im) {
+  const N = re.length;
+  if (N <= 1) return;
+  const halfN = N >> 1;
+  const reE = new Float32Array(halfN), imE = new Float32Array(halfN);
+  const reO = new Float32Array(halfN), imO = new Float32Array(halfN);
+  for (let i = 0; i < halfN; i++) {
+    reE[i] = re[i*2]; imE[i] = im[i*2];
+    reO[i] = re[i*2+1]; imO[i] = im[i*2+1];
+  }
+  fft(reE, imE); fft(reO, imO);
+  for (let k = 0; k < halfN; k++) {
+    const angle = -2 * Math.PI * k / N;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const trRe = cos*reO[k] - sin*imO[k];
+    const trIm = sin*reO[k] + cos*imO[k];
+    re[k]        = reE[k] + trRe; im[k]        = imE[k] + trIm;
+    re[k+halfN]  = reE[k] - trRe; im[k+halfN]  = imE[k] - trIm;
+  }
+}
+
+function stftMagnitudes(signal, fftSize, hopSize) {
+  const bins = fftSize / 2 + 1;
+  const frames = [];
+  for (let start = 0; start + fftSize <= signal.length; start += hopSize) {
+    const re = new Float32Array(fftSize), im = new Float32Array(fftSize);
+    for (let i = 0; i < fftSize; i++) {
+      re[i] = signal[start+i] * (0.5 - 0.5 * Math.cos(2*Math.PI*i/(fftSize-1)));
+    }
+    fft(re, im);
+    const mag = new Float32Array(bins);
+    for (let k = 0; k < bins; k++) mag[k] = Math.sqrt(re[k]*re[k] + im[k]*im[k]);
+    frames.push(mag);
+  }
+  return frames;
+}
+
+function paintSpectrogram(ctx, audioBuffer, W, H) {
+  const signal = audioBuffer.getChannelData(0);
+  const fftSize = 1024, hopSize = 256;
+  const frames  = stftMagnitudes(signal, fftSize, hopSize);
+  const bins    = fftSize / 2 + 1;
+  if (!frames.length) return;
+
+  let minDb = Infinity, maxDb = -Infinity;
+  const dbFrames = frames.map(f => f.map(v => {
+    const db = 20 * Math.log10(v + 1e-9);
+    if (db > maxDb) maxDb = db;
+    if (db < minDb) minDb = db;
+    return db;
+  }));
+  minDb = Math.max(minDb, maxDb - 80);
+
+  const imgData = ctx.createImageData(W, H);
+  const xScale  = frames.length / W;
+  for (let x = 0; x < W; x++) {
+    const fi = Math.min(frames.length-1, Math.floor(x * xScale));
+    for (let y = 0; y < H; y++) {
+      const bin = Math.floor((1 - y/H) * (bins-1));
+      const t   = Math.max(0, Math.min(1, (dbFrames[fi][bin] - minDb) / (maxDb - minDb)));
+      const [r,g,b] = viridis(t);
+      const i4  = (y*W+x)*4;
+      imgData.data[i4]=r; imgData.data[i4+1]=g; imgData.data[i4+2]=b; imgData.data[i4+3]=255;
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+}
+
+function drawColorbar(canvasId) {
+  const cb = document.getElementById(canvasId);
+  if (!cb) return;
+  const ctx = cb.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, cb.width, 0);
+  for (let i = 0; i <= 20; i++) {
+    const t = i/20;
+    const [r,g,b] = viridis(t);
+    grad.addColorStop(t, `rgb(${r},${g},${b})`);
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, cb.width, cb.height);
+}
+
+const AC = window.AudioContext || window.webkitAudioContext;
+
+async function drawSpec(canvasId, src) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const placeholder = msg => {
+    ctx.fillStyle = '#f5f4f0'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#999'; ctx.font = '11px JetBrains Mono, monospace';
+    ctx.textAlign = 'center'; ctx.fillText(msg, W/2, H/2);
+  };
+  if (!src) { placeholder('no audio file provided'); return; }
+  try {
+    const resp = await fetch(src);
+    if (!resp.ok) throw new Error();
+    const buf = await resp.arrayBuffer();
+    const ac  = new AC();
+    const ab  = await ac.decodeAudioData(buf);
+    ac.close();
+    paintSpectrogram(ctx, ab, W, H);
+  } catch { placeholder('could not load audio'); }
+}
+
+// ── Metric helpers ────────────────────────────────────────────────────────────
+function pesqClass(v) {
+  if (typeof v !== 'number') return 'na';
+  if (v >= 3.5) return 'good';
+  if (v >= 2.5) return 'mid';
+  return 'bad';
+}
+
+function snrClass(v) {
+  if (typeof v !== 'number') return 'na';
+  if (v >= 20) return 'good';
+  if (v >= 10) return 'mid';
+  return 'bad';
+}
+
+function displayVal(v, decimals) {
+  if (typeof v !== 'number') return String(v);
+  return v.toFixed(decimals);
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+const app = document.getElementById('app');
+
+SAMPLES.forEach((s, idx) => {
+  const showKeys = (s.show || ['noisy', 'gt', 'denoised']).map(k => SHOW_KEY_MAP[k] || k);
+  const visibleCols = ALL_COLS.filter(c => showKeys.includes(c.key));
+
+  const colsHTML = visibleCols.map(c => {
+    const data = s[c.key];
+    const id   = `${c.key}${idx}`;
+    const player = data.src
+      ? `<audio controls src="${data.src}"></audio>`
+      : `<div class="no-audio">no file linked</div>`;
+
+    return `
+      <div class="col">
+        <div class="col-header">
+          <div class="col-dot ${c.dotClass}"></div>
+          <span class="col-title">${c.label}</span>
+        </div>
+        ${player}
+        <table>
+          <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>PESQ</td>
+              <td class="val ${pesqClass(data.pesq)}">${displayVal(data.pesq, 2)}</td>
+            </tr>
+            <tr>
+              <td>SNR (dB)</td>
+              <td class="val ${snrClass(data.snr)}">${displayVal(data.snr, 1)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="spec-wrap">
+          <canvas id="canvas-${id}" width="340" height="150"></canvas>
+          <div class="spec-caption">
+            <span>0 Hz</span>
+            <span>Log-magnitude spectrogram</span>
+            <span>Nyquist</span>
+          </div>
+          <div class="colorbar-wrap">
+            <span class="colorbar-label">−80 dB</span>
+            <canvas class="colorbar" id="cb-${id}" width="200" height="6"></canvas>
+            <span class="colorbar-label">0 dB</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  const div = document.createElement('div');
+  div.innerHTML = `
+    <div class="section-divider">
+      <span class="sample-num">SAMPLE ${String(idx+1).padStart(2,'0')}</span>
+      <span class="sample-name">${s.title}</span>
+      <hr/>
+    </div>
+    <div class="columns cols-${visibleCols.length}">${colsHTML}</div>
+  `;
+  app.appendChild(div);
+
+  setTimeout(() => {
+    visibleCols.forEach(c => {
+      const id = `${c.key}${idx}`;
+      drawSpec(`canvas-${id}`, s[c.key].src);
+      drawColorbar(`cb-${id}`);
+    });
+  }, 0);
+});
+</script>
+</body>
+</html>
